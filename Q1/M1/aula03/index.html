@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aula 03 — Versionamento + Erros | CI/CD</title>
+    <link rel="stylesheet" href="../aula01/dist/reveal.css" />
+    <link rel="stylesheet" href="../aula01/css/mattropolis.css" />
+    <link rel="stylesheet" href="../aula01/plugin/highlight/zenburn.css" />
+    <style>
+      :root { --bg: #020617; --surface: #0f172a; --border: #263449; --text: #cbd5e1; --cyan: #00d4ff; --green: #22c55e; --orange: #f97316; --purple: #a855f7; }
+      .reveal { color: var(--text); font-family: Arial, sans-serif; }
+      .reveal .slides section { background: var(--bg); box-sizing: border-box; height: 100%; padding: 38px 64px; text-align: left; }
+      .reveal h1, .reveal h2, .reveal h3 { color: #fff; font-weight: 800; text-transform: uppercase; }
+      .reveal h1 { font-size: 2.4em; }
+      .reveal h2 { border-left: 8px solid var(--cyan); font-size: 1.55em; padding-left: 20px; }
+      .reveal p, .reveal li { color: var(--text); font-size: .78em; line-height: 1.4; }
+      .reveal ul { display: block; }
+      .reveal li { margin: .35em 0; }
+      .eyebrow { color: var(--cyan) !important; font-family: monospace; font-size: .55em !important; letter-spacing: .12em; text-transform: uppercase; }
+      .accent { color: var(--cyan); }
+      .green { color: var(--green); }
+      .orange { color: var(--orange); }
+      .purple { color: var(--purple); }
+      .cover { align-items: center; display: flex; flex-direction: column; height: 100%; justify-content: center; text-align: center; }
+      .cover h1 { font-size: 3em; line-height: 1.05; margin: .2em 0; }
+      .cover p { max-width: 900px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--cyan); border-radius: 8px; margin: 14px 0; padding: 12px 18px; }
+      .card.green-border { border-left-color: var(--green); }
+      .card.orange-border { border-left-color: var(--orange); }
+      .card.purple-border { border-left-color: var(--purple); }
+      .card strong { color: #fff; }
+      .reveal pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: none; font-size: .48em; line-height: 1.35; margin: 14px 0; padding: 14px 18px; width: 100%; }
+      .reveal pre code { max-height: 460px; }
+      .two-col { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+      .small { font-size: .62em !important; }
+      .source { color: #64748b !important; font-size: .48em !important; margin-top: 20px; }
+      .source a { color: var(--cyan); }
+      .reveal .progress { color: var(--cyan); }
+    </style>
+  </head>
+  <body>
+    <div class="reveal">
+      <div class="slides">
+        <section>
+          <div class="cover">
+            <p class="eyebrow">Q1 · MÊS 1 · AULA 03</p>
+            <h1>Versionamento<br /><span class="accent">+ Erros</span></h1>
+            <h3 class="green">CI/CD com GitHub Actions</h3>
+            <p>Do commit ao feedback automatizado: testar uma API Python com pytest a cada mudança.</p>
+          </div>
+        </section>
+
+        <section>
+          <p class="eyebrow">INTENÇÃO DA AULA</p>
+          <h2>O que vamos aprender?</h2>
+          <div class="card"><p><strong>CI:</strong> integrar mudanças pequenas e validar automaticamente cada pull request.</p></div>
+          <div class="card green-border"><p><strong>CD:</strong> preparar uma entrega repetível e entender quando ela é publicada automaticamente.</p></div>
+          <div class="card orange-border"><p><strong>GitHub Actions:</strong> reconhecer eventos, workflows, jobs, runners, steps e actions.</p></div>
+          <div class="card purple-border"><p><strong>Prática:</strong> montar um workflow que instala dependências e executa os testes pytest do RecomendaLivros.</p></div>
+        </section>
+
+        <section>
+          <p class="eyebrow">O CONTEXTO</p>
+          <h2>Por que automatizar?</h2>
+          <ul>
+            <li>Uma alteração em autenticação pode afetar rotas de usuários.</li>
+            <li>Uma mudança no mapeamento de livros pode quebrar respostas já esperadas.</li>
+            <li>Revisar manualmente cada cenário em toda mudança custa tempo e falha.</li>
+            <li>O pipeline transforma critérios do projeto em verificações repetíveis.</li>
+          </ul>
+          <div class="card green-border"><p><strong>Regra prática:</strong> testes rápidos e confiáveis devem rodar antes de integrar código à branch principal.</p></div>
+          <p class="source">Projeto analisado: <a href="https://github.com/MoisesOSampaio/RecomendaLivros">MoisesOSampaio/RecomendaLivros</a></p>
+        </section>
+
+        <section>
+          <p class="eyebrow">CI · CONTINUOUS INTEGRATION</p>
+          <h2>Integração contínua</h2>
+          <p>Desenvolvedores integram mudanças com frequência; cada mudança passa por verificações automáticas.</p>
+          <div class="card"><p><strong>Fluxo:</strong> commit → push/pull request → instalar → testar → resultado visível no GitHub.</p></div>
+          <div class="card green-border"><p><strong>Benefício:</strong> encontrar incompatibilidades enquanto a mudança ainda é pequena e contextualizada.</p></div>
+          <p class="small">CI não significa “testar só na máquina de alguém”; o resultado fica associado ao commit e ao pull request.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">CD · ENTREGA E DEPLOY CONTÍNUOS</p>
+          <h2>CD pode significar duas coisas</h2>
+          <div class="card"><p><strong>Continuous Delivery (entrega):</strong> software passa por validação e fica pronto para publicar; a promoção para produção pode exigir aprovação.</p></div>
+          <div class="card orange-border"><p><strong>Continuous Deployment (implantação):</strong> cada mudança aprovada pode ser publicada automaticamente em produção.</p></div>
+          <p>CI valida a mudança. CD leva uma mudança validada a um artefato ou ambiente.</p>
+          <p class="small">Neste projeto, vamos implementar CI. O exemplo de deploy será conceitual: o repositório não define um servidor ou destino de publicação.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">GITHUB ACTIONS · VOCABULÁRIO</p>
+          <h2>As peças de um workflow</h2>
+          <div class="card"><p><strong>Workflow:</strong> automação descrita em YAML dentro de <code>.github/workflows/</code>.</p></div>
+          <div class="card green-border"><p><strong>Event (on):</strong> quando iniciar, por exemplo <code>push</code> ou <code>pull_request</code>.</p></div>
+          <div class="card orange-border"><p><strong>Job:</strong> conjunto de steps executado em um runner; jobs podem depender de outros.</p></div>
+          <div class="card purple-border"><p><strong>Runner:</strong> máquina hospedada ou própria onde os comandos rodam.</p></div>
+          <div class="card"><p><strong>Step:</strong> comando <code>run</code> ou action reutilizável <code>uses</code>.</p></div>
+        </section>
+
+        <section>
+          <p class="eyebrow">YAML · ANATOMIA</p>
+          <h2>Como ler o arquivo?</h2>
+          <pre><code class="language-yaml">name: CI
+on:                         # eventos que disparam
+  pull_request:
+  push:
+jobs:                       # trabalhos do workflow
+  tests:
+    runs-on: ubuntu-latest  # runner
+    steps:                  # sequência de passos
+      - uses: actions/checkout@v4
+      - run: python -m pytest</code></pre>
+          <p class="small"><code>name</code> dá um nome legível; <code>uses</code> chama uma action; <code>run</code> executa shell; <code>with</code> e <code>env</code> configuram inputs e variáveis.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">PROJETO REAL · RECOMENDALIVROS</p>
+          <h2>O que os testes já nos dizem?</h2>
+          <div class="two-col">
+            <div>
+              <div class="card"><p><strong>Aplicação:</strong> FastAPI em <code>main.py</code>; módulos em <code>src/</code>.</p></div>
+              <div class="card green-border"><p><strong>Testes:</strong> <code>tests/integration/</code> com pytest e fixtures em <code>tests/conftest.py</code>.</p></div>
+              <div class="card orange-border"><p><strong>Config do pytest:</strong> <code>pytest.ini</code> aponta para <code>tests</code> e configura <code>pythonpath = .</code>.</p></div>
+            </div>
+            <div>
+              <div class="card purple-border"><p><strong>Banco:</strong> SQLite de teste; fixtures criam e limpam as tabelas.</p></div>
+              <div class="card"><p><strong>API externa:</strong> Google Books é simulada com <code>httpx.MockTransport</code>; a CI não precisa de rede nem chave real.</p></div>
+              <div class="card orange-border"><p><strong>Falta observada:</strong> não há manifesto de dependências Python no repositório analisado.</p></div>
+            </div>
+          </div>
+          <p class="small">A primeira etapa é tornar a instalação reproduzível; depois, o runner executa o mesmo comando local e no GitHub.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">PREPARAR O PROJETO</p>
+          <h2>Dependências e configuração</h2>
+          <p>Crie <code>requirements.txt</code> com as dependências diretas que a aplicação e os testes importam:</p>
+          <pre><code class="language-text">fastapi
+httpx
+SQLAlchemy
+pydantic[email]
+python-dotenv
+python-multipart
+PyJWT
+pwdlib[argon2]
+pytest</code></pre>
+          <div class="card"><p>Depois de validar localmente, registre versões suportadas ou use um lockfile, conforme a estratégia do projeto.</p></div>
+          <div class="card orange-border"><p>Os testes precisam de variáveis de configuração. Defina valores fictícios no job; não coloque tokens ou chaves reais no YAML.</p></div>
+        </section>
+
+        <section>
+          <p class="eyebrow">HANDS-ON · O WORKFLOW</p>
+          <h2>Crie .github/workflows/ci.yml</h2>
+          <pre><code class="language-yaml">name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-only-not-a-real-secret
+      GOOGLE_BOOKS_API_KEY: ci-only-not-a-real-key
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Instalar dependências
+        run: python -m pip install -r requirements.txt
+      - name: Executar testes
+        run: python -m pytest -q</code></pre>
+        </section>
+
+        <section>
+          <p class="eyebrow">LENDO O WORKFLOW</p>
+          <h2>O que cada bloco resolve?</h2>
+          <div class="card"><p><strong><code>on</code>:</strong> executa em push e pull request; o resultado acompanha a mudança.</p></div>
+          <div class="card green-border"><p><strong><code>permissions</code>:</strong> limita o token padrão a ler o conteúdo do repositório.</p></div>
+          <div class="card orange-border"><p><strong><code>runs-on</code>:</strong> escolhe o ambiente Linux limpo onde o job começa.</p></div>
+          <div class="card purple-border"><p><strong><code>checkout</code> + <code>setup-python</code>:</strong> obtém o código e configura Python 3.11; cache pip acelera instalações futuras.</p></div>
+          <div class="card"><p><strong><code>run</code>:</strong> instala dependências e roda a suíte; código de saída diferente de zero deixa o job vermelho.</p></div>
+        </section>
+
+        <section>
+          <p class="eyebrow">DA MÁQUINA AO PULL REQUEST</p>
+          <h2>Como validar e interpretar</h2>
+          <div class="two-col">
+            <div>
+              <p><strong>Localmente:</strong></p>
+              <pre><code class="language-bash">python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q</code></pre>
+              <p class="small">No Windows, ative o ambiente com <code>.venv\Scripts\activate</code>.</p>
+            </div>
+            <div>
+              <p><strong>No GitHub:</strong></p>
+              <ul>
+                <li>Crie uma branch e abra um pull request.</li>
+                <li>Acompanhe a aba <strong>Actions</strong> ou as verificações do PR.</li>
+                <li>Verde: verificações passaram. Vermelho: abra os logs do step.</li>
+                <li>Corrija, faça novo push e observe a nova execução.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <p class="eyebrow">CD · EVOLUÇÃO DO EXEMPLO</p>
+          <h2>Como um deploy se conecta à CI?</h2>
+          <pre><code class="language-yaml">  deploy:
+    needs: tests
+    if: github.event_name == 'push' &amp;&amp; github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publicar aplicação
+        run: ./scripts/deploy.sh
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}</code></pre>
+          <div class="card orange-border"><p><strong><code>needs: tests</code></strong> impede deploy se os testes falharem. O environment pode exigir aprovação e armazenar secrets por ambiente.</p></div>
+          <p class="small">É um esqueleto didático: o RecomendaLivros não inclui script nem serviço de deploy. Continuous Delivery pode pausar para aprovação; Continuous Deployment publica sem etapa manual.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">DEBUG · FALHAS COMUNS</p>
+          <h2>Pipeline vermelho: por onde começar?</h2>
+          <div class="card"><p><strong>ImportError / módulo ausente:</strong> revise <code>requirements.txt</code> e confirme que todas as dependências estão listadas.</p></div>
+          <div class="card green-border"><p><strong>Variável ausente:</strong> forneça configuração de teste no job; secret real só em <code>Settings → Secrets and variables → Actions</code>.</p></div>
+          <div class="card orange-border"><p><strong>Teste depende da internet:</strong> isole a integração externa com mock/fixture para a CI ser previsível.</p></div>
+          <div class="card purple-border"><p><strong>Funciona local, falha no runner:</strong> procure dependência implícita de arquivo local, versão de Python ou estado compartilhado.</p></div>
+          <p class="small">Se uma chave real foi commitada, removê-la do arquivo não invalida a cópia já exposta: revogue/rotacione a credencial e deixe de versionar o <code>.env</code>.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">CHECKPOINT · PRÓXIMA AÇÃO</p>
+          <h2>Definição de pronto</h2>
+          <ul>
+            <li>Manifesto de dependências permite instalar o projeto em ambiente limpo.</li>
+            <li><code>pytest</code> passa localmente sem chamar a API do Google Books.</li>
+            <li>Workflow roda em push e pull request usando permissões mínimas.</li>
+            <li>Pull request mostra status e logs para uma falha de teste.</li>
+            <li>Secrets reais não aparecem em arquivos versionados ou logs.</li>
+          </ul>
+          <div class="card green-border"><p><strong>Mensagem-chave:</strong> CI dá feedback contínuo sobre a integração. CD torna a entrega repetível; deploy automático é uma decisão adicional.</p></div>
+          <p class="source">Material de apoio e arquivos copiáveis: <a href="exemplo/README.md">aula03/exemplo/README.md</a></p>
+        </section>
+      </div>
+    </div>
+    <script src="../aula01/dist/reveal.js"></script>
+    <script src="../aula01/plugin/highlight/highlight.js"></script>
+    <script>
+      Reveal.initialize({
+        hash: true,
+        slideNumber: true,
+        transition: 'slide',
+        plugins: [RevealHighlight],
+      });
+    </script>
+  </body>
+</html>
